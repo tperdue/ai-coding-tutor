@@ -105,6 +105,32 @@ class TutorCLI(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(turns[1][1], {"role": "assistant", "content": "Try yield."})
 
+    def test_store_upload_patterns(self):
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            Path("folder.pdf").mkdir()
+            Path("Course Notes").mkdir()
+            for name in ("b.pdf", "a.pdf", "notes.md", "Course Notes/c.pdf", "guide[1].md"):
+                Path(name).touch()
+
+            self.assertEqual(cli.upload_paths(["*.pdf"]), [Path("a.pdf"), Path("b.pdf")])
+            self.assertEqual(cli.upload_paths(["**/*.pdf"]), [
+                Path("a.pdf"), Path("b.pdf"), Path("Course Notes/c.pdf"),
+            ])
+            self.assertEqual(cli.upload_paths(["b.pdf", "*.pdf", str(Path.cwd() / "*.pdf"),
+                                               "Course Notes/?.pdf", "guide[1].md"]), [
+                Path("b.pdf"), Path("a.pdf"), Path("Course Notes/c.pdf"), Path("guide[1].md"),
+            ])
+
+    def test_store_upload_validates_patterns_before_sending_files(self):
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            Path("notes.md").touch()
+            Path("folder.pdf").mkdir()
+            code, out, err = self.invoke(["store", "upload", "vs_1", "*.md", "*.pdf"],
+                                         lambda request: self.fail("Unexpected upload"))
+            self.assertEqual(code, 1)
+            self.assertEqual(out, "")
+            self.assertIn("No files matched pattern: *.pdf", err)
+
     def test_store_upload_polls_and_reports_indexing_failure(self):
         for status in ("completed", "failed"):
             routes = []
@@ -125,7 +151,8 @@ class TutorCLI(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / "notes.md"
                 path.write_text("sample notes", encoding="utf-8")
-                code, out, err = self.invoke(["store", "upload", "vs_1", path], respond)
+                code, out, err = self.invoke(["store", "upload", "vs_1", Path(folder) / "*.md", path],
+                                             respond)
             self.assertEqual(routes, [("POST", "/v1/files"), ("POST", "/v1/vector_stores/vs_1/files"),
                                       ("GET", "/v1/vector_stores/vs_1/files/file_1")])
             self.assertEqual(code, int(status == "failed"), err)

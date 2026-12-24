@@ -1,6 +1,7 @@
 """Command-line interface for the coding tutor."""
 
 import argparse
+import glob
 import json
 import os
 import sys
@@ -59,7 +60,8 @@ def parser() -> argparse.ArgumentParser:
     actions.add_parser("list", help="List available stores.")
     upload = actions.add_parser("upload", help="Upload local documents and wait for indexing.")
     upload.add_argument("id", help="Vector store ID.")
-    upload.add_argument("files", nargs="+", type=Path)
+    upload.add_argument("files", nargs="+", metavar="FILE_OR_PATTERN",
+                        help='Local files or patterns such as "*.pdf" or "notes/**/*.md".')
     files = actions.add_parser("files", help="List file IDs and indexing status.")
     files.add_argument("id", help="Vector store ID.")
     return cli
@@ -70,6 +72,24 @@ def document(path: Path) -> dict:
         return {"filename": str(path), "text": path.read_text(encoding="utf-8-sig")}
     except UnicodeDecodeError as exc:
         raise ValueError(f"Expected UTF-8 text in {path}. Use store upload for PDFs.") from exc
+
+
+def upload_paths(inputs: list[str]) -> list[Path]:
+    """Validate the whole batch and keep the first occurrence of each file."""
+    paths = {}
+    for value in inputs:
+        path = Path(value)
+        if path.is_file():
+            matches = [path]
+        elif any(char in value for char in "*?["):
+            matches = sorted(p for p in map(Path, glob.iglob(value, recursive=True)) if p.is_file())
+            if not matches:
+                raise ValueError(f"No files matched pattern: {value}")
+        else:
+            raise ValueError(f"Missing document: {path}")
+        for match in matches:
+            paths.setdefault(match.resolve(), match)
+    return list(paths.values())
 
 
 def manage_store(client: OpenAI, args: argparse.Namespace) -> None:
@@ -83,10 +103,7 @@ def manage_store(client: OpenAI, args: argparse.Namespace) -> None:
         for item in stores.files.list(vector_store_id=args.id):
             print(f"{item.id}\t{item.status}")
     elif args.action == "upload":
-        for path in args.files:
-            if not path.is_file():
-                raise ValueError(f"Missing document: {path}")
-        for path in args.files:
+        for path in upload_paths(args.files):
             print(f"Indexing {path.name}...", file=sys.stderr)
             with path.open("rb") as stream:
                 item = stores.files.upload_and_poll(vector_store_id=args.id, file=stream)

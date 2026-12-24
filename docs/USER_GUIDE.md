@@ -212,13 +212,13 @@ coding-tutor store list
 For a sample document, an indexing check, and recovery from a partial batch, see [Document indexing](document-indexing.md).
 
 ```text
-coding-tutor store upload ID FILE [FILE ...]
+coding-tutor store upload ID FILE_OR_PATTERN [FILE_OR_PATTERN ...]
 ```
 
 | Required argument | What to pass | Example use |
 | --- | --- | --- |
 | `ID` | The destination vector store ID. | `$library` selects the library you just created. |
-| `FILE` | One or more existing local document paths. Quote each path that contains spaces. | `checkout-notes.md ".\Course Notes\Chapter 2.pdf"` indexes a short exercise and a book chapter together. |
+| `FILE_OR_PATTERN` | One or more local paths or wildcard patterns. Quote patterns and paths that contain spaces. | `checkout-notes.md ".\Course Notes\*.pdf"` indexes a short exercise and all PDFs in Course Notes. |
 
 For a first upload, create a short Markdown exercise in a practice folder where `checkout-notes.md` is a fresh filename.
 
@@ -227,13 +227,21 @@ For a first upload, create a short Markdown exercise in a practice folder where 
 coding-tutor store upload $library checkout-notes.md
 ```
 
-When you have several documents, you can upload them in one command.
+To upload every PDF in the current working directory, run
 
 ```powershell
-coding-tutor store upload $library ".\Course Notes\Chapter 2.pdf" api-notes.md
+coding-tutor store upload $library "*.pdf"
 ```
 
-The CLI checks that all paths exist as files, then uploads and indexes them one at a time. It prints progress to standard error. Each successful file produces a tab-separated row on standard output containing its **file ID**, **filename**, and `completed`. Keep these IDs to match uploads with lesson citations. If indexing fails partway through a batch, earlier successes remain in the library. Inspect the statuses before retrying the remaining documents.
+Use `"**/*.pdf"` to include subdirectories. You can mix patterns and individual files in one command. For example, to upload the PDFs in Course Notes alongside a Markdown file, run
+
+```powershell
+coding-tutor store upload $library ".\Course Notes\*.pdf" api-notes.md
+```
+
+The CLI checks the entire batch before uploading. If a file is missing or a pattern matches no files, nothing is uploaded. Patterns skip directories. Overlapping paths and patterns upload each file once per command.
+
+The CLI uploads and indexes files one at a time. It prints progress to standard error. Each successful file produces a tab-separated row on standard output containing its **file ID**, **filename**, and `completed`. Keep these IDs to match uploads with lesson citations. If indexing fails partway through a batch, earlier successes remain in the library. Inspect the statuses before retrying the remaining documents.
 
 ### Store files
 

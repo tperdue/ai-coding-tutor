@@ -43,6 +43,8 @@ coding-tutor store files $library
 coding-tutor lesson "Iterators and generators" --store $library
 ```
 
+To upload all PDFs in the current directory, run `coding-tutor store upload $library "*.pdf"`. Use `"**/*.pdf"` to include subdirectories. You can mix patterns and individual paths in one command.
+
 Use `store list` to recover an existing store ID. Uploads wait for indexing and print a result per document. If an upload stops partway through a batch, the earlier completed files are already in the store. Use `store files` to inspect their status. OpenAI hosts the documents and vector store in your API project. [File search and supported formats](https://developers.openai.com/api/docs/guides/tools-file-search)
 
 `--store` works on every tutoring command. The tutor requires a file search for each grounded request, displays cited filenames and file IDs, and flags answers without file citations. To reuse a library for the rest of your shell session, set `$env:CODING_TUTOR_STORE = $library`.
