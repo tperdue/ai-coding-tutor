@@ -49,12 +49,12 @@ class TutorCLI(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Set OPENAI_API_KEY"):
                     cli.api_key()
 
-    def invoke(self, args, handler):
+    def invoke(self, args, handler, *, default_store=""):
         client = OpenAI(api_key="test", base_url="https://tutor.invalid/v1", max_retries=0,
                         http_client=httpx.Client(transport=httpx.MockTransport(handler)))
         out, err = io.StringIO(), io.StringIO()
         with (
-            patch.dict(os.environ, {"OPENAI_API_KEY": "test", "CODING_TUTOR_STORE": ""}),
+            patch.dict(os.environ, {"OPENAI_API_KEY": "test", "CODING_TUTOR_STORE": default_store}),
             patch.object(cli, "OpenAI", return_value=client),
             redirect_stdout(out), redirect_stderr(err)
         ):
@@ -92,6 +92,41 @@ class TutorCLI(unittest.TestCase):
             code, _, _ = self.invoke(["lesson", "Topic", "-o", challenge], respond)
             self.assertEqual(code, 1)
             self.assertEqual(len(requests), 4)
+
+    def test_repeated_stores_override_default_across_tutoring_commands(self):
+        requests = []
+
+        def respond(request):
+            payload = json.loads(request.content)
+            self.assertEqual(payload["tool_choice"], "required")
+            self.assertEqual(payload["tools"], [
+                {"type": "file_search", "vector_store_ids": ["vs_python", "vs_api"]},
+            ])
+            requests.append(payload)
+            return httpx.Response(200, json=reply("Use a generator.", grounded=True))
+
+        flags = ["--store", "vs_python", "--store", "vs_api", "--store", "vs_python"]
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            Path("task.md").write_text("Write a generator.", encoding="utf-8")
+            Path("answer.py").write_text("def gen(): yield 1", encoding="utf-8")
+            for args in (["path", "APIs"], ["lesson", "APIs"], ["exercise", "APIs"],
+                         ["grade", "task.md", "answer.py"], ["chat"]):
+                with self.subTest(command=args[0]), patch("builtins.input", side_effect=[
+                    "How?", "Why?", "/exit",
+                ]):
+                    code, out, err = self.invoke(args + flags, respond, default_store="vs_default")
+                    self.assertEqual(code, 0, err)
+                    self.assertIn("notes.md (file_1)", out)
+        self.assertEqual(len(requests), 6)
+
+    def test_default_store_without_flags(self):
+        def respond(request):
+            payload = json.loads(request.content)
+            self.assertEqual(payload["tools"][0]["vector_store_ids"], ["vs_default"])
+            return httpx.Response(200, json=reply("Use a generator.", grounded=True))
+
+        code, _, err = self.invoke(["lesson", "Generators"], respond, default_store="vs_default")
+        self.assertEqual(code, 0, err)
 
     def test_chat_followup_includes_prior_reply(self):
         turns = []

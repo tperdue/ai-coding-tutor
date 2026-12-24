@@ -47,7 +47,14 @@ To upload all PDFs in the current directory, run `coding-tutor store upload $lib
 
 Use `store list` to recover an existing store ID. Uploads wait for indexing and print a result per document. If an upload stops partway through a batch, the earlier completed files are already in the store. Use `store files` to inspect their status. OpenAI hosts the documents and vector store in your API project. [File search and supported formats](https://developers.openai.com/api/docs/guides/tools-file-search)
 
-`--store` works on every tutoring command. The tutor requires a file search for each grounded request, displays cited filenames and file IDs, and flags answers without file citations. To reuse a library for the rest of your shell session, set `$env:CODING_TUTOR_STORE = $library`.
+Repeat `--store` on any tutoring command to search multiple libraries together. Replace the example IDs with IDs from `coding-tutor store list`.
+
+```powershell
+coding-tutor path "Build a Python web service" --store vs_python --store vs_fastapi
+coding-tutor lesson "Validate request bodies" --store vs_python --store vs_fastapi
+```
+
+The tutor requires a file search for each grounded request, displays cited filenames and file IDs, and flags answers without file citations. To set a single default library for the shell session, use `$env:CODING_TUTOR_STORE = $library`. Explicit `--store` flags override that default.
 
 The default model is `gpt-5.4-mini`. Use `--model` for one command or set `CODING_TUTOR_MODEL` in your environment. For grounded requests, choose a model that supports Responses API file search. [Model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 

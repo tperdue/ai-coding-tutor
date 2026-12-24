@@ -46,8 +46,8 @@ def parser() -> argparse.ArgumentParser:
         cmd.add_argument("--level", help="Learner experience, e.g. 'Python beginner'.")
         cmd.add_argument("--context", action="append", type=Path, default=[], metavar="FILE",
                          help="Include a UTF-8 plan, grade or other text file. Repeat as needed.")
-        cmd.add_argument("--store", default=os.getenv("CODING_TUTOR_STORE"), metavar="ID",
-                         help="Search this OpenAI vector store. Defaults to CODING_TUTOR_STORE.")
+        cmd.add_argument("--store", action="append", dest="store_ids", metavar="ID",
+                         help="Repeat to search multiple vector stores. Overrides CODING_TUTOR_STORE.")
         cmd.add_argument("--model", default=os.getenv("CODING_TUTOR_MODEL") or "gpt-5.4-mini",
                          help="Override CODING_TUTOR_MODEL (default: gpt-5.4-mini).")
         if name != "chat":
@@ -114,6 +114,12 @@ def manage_store(client: OpenAI, args: argparse.Namespace) -> None:
 
 
 def teach(client: OpenAI, args: argparse.Namespace) -> None:
+    if args.store_ids:
+        store_ids = list(dict.fromkeys(args.store_ids))
+    else:
+        default_store = os.getenv("CODING_TUTOR_STORE")
+        store_ids = [default_store] if default_store else []
+
     request = {}
     if args.level:
         request["experience"] = args.level
@@ -139,13 +145,13 @@ def teach(client: OpenAI, args: argparse.Namespace) -> None:
                 return
             if question:
                 messages.append({"role": "user", "content": question})
-                reply = answer(client, "chat", args.model, messages, args.store)
+                reply = answer(client, "chat", args.model, messages, store_ids)
                 print(reply, end="\n\n", flush=True)
                 messages.append({"role": "assistant", "content": reply})
     else:
         if args.output and args.output.exists():
             raise ValueError(f"Output file already exists: {args.output}")
-        reply = answer(client, args.command, args.model, messages, args.store)
+        reply = answer(client, args.command, args.model, messages, store_ids)
         if args.output:
             with args.output.open("x", encoding="utf-8") as out:
                 print(reply, file=out)

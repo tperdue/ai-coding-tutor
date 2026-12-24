@@ -47,7 +47,7 @@ The five tutoring commands are `path`, `lesson`, `exercise`, `grade`, and `chat`
 | --- | --- | --- |
 | `--level TEXT` | All five | Describes your experience in free text. Use `--level "Comfortable with loops, new to dictionaries"` to tell the tutor what it can assume. Optional, with no preset level. |
 | `--context FILE` | All five | Sends the complete contents of a local UTF-8 text file as background. Use `--context plan.md` to align a lesson with a plan. Repeat the flag for each file, e.g. `--context challenge.md --context feedback.md`. Both files accompany the request. |
-| `--store ID` | All five | Searches one OpenAI vector store for relevant material. Use `--store $library` to teach from an indexed book or a set of API docs. Supply the store ID returned by `store create` or `store list`. The shell variable `CODING_TUTOR_STORE` supplies the default if set. |
+| `--store ID` | All five | Repeat to search multiple libraries together, as in `--store $books --store $apiDocs`. Use IDs from `store create` or `store list`. The CLI sends each ID once and uses `CODING_TUTOR_STORE` only when you omit `--store`. |
 | `--model MODEL` | All five | Chooses the OpenAI model for this command. For example, use `--model gpt-5.4-mini` to select that model even when your shell has a different default. Choose a model available to your API project that supports Responses and, when using a store, file search. |
 | `-o FILE`, `--output FILE` | path, lesson, exercise, grade | Saves the Markdown response as a **new** UTF-8 file. For example, `-o draft.md` and `--output draft.md` have the same effect. Omit the option to print the response. An existing output filename causes an error. |
 | `-h`, `--help` | Every command and subcommand | Prints the help for that level and exits. Try `coding-tutor -h` for the top level, `coding-tutor grade --help` for grading, or `coding-tutor store upload -h` for upload arguments. |
@@ -69,7 +69,7 @@ Remove-Item Env:CODING_TUTOR_STORE -ErrorAction SilentlyContinue
 Work through a three-weekend project, define readiness checks, and revise the plan after a milestone in [Project-based learning paths](learning-paths.md).
 
 ```text
-coding-tutor path TOPIC [--level TEXT] [--context FILE]... [--store ID] [--model MODEL] [-o FILE]
+coding-tutor path TOPIC [--level TEXT] [--context FILE]... [--store ID]... [--model MODEL] [-o FILE]
 ```
 
 Use `path` when you know what you want to build but need help deciding what to learn first. The required **TOPIC** describes your end goal. Include your language, time budget, and constraints in the same quoted argument. The tutor proposes projects in prerequisite order, with deliverables, time estimates, readiness checks, a capstone, and a first coding session.
@@ -89,7 +89,7 @@ coding-tutor path "Adapt the checkout project to three weekends" --context path.
 For a worked example of turning one skill into a timed session and narrowing an overambitious lesson, see [Lesson planning](lesson-planning.md).
 
 ```text
-coding-tutor lesson TOPIC [--level TEXT] [--context FILE]... [--store ID] [--model MODEL] [-o FILE]
+coding-tutor lesson TOPIC [--level TEXT] [--context FILE]... [--store ID]... [--model MODEL] [-o FILE]
 ```
 
 Use `lesson` to study one topic. The required **TOPIC** can name a concept, a task, or a milestone in a saved path. Ask for the session length in the topic. The lesson covers objectives, prerequisites, a timed sequence, a worked example, guided and independent practice, and a check for understanding.
@@ -109,7 +109,7 @@ coding-tutor lesson "Teach the dictionary exercise in the reference notes. Inclu
 Learn to turn a skill into an implementable contract with edge cases and a rubric in [Focused coding exercises](coding-exercises.md).
 
 ```text
-coding-tutor exercise TOPIC [--level TEXT] [--context FILE]... [--store ID] [--model MODEL] [-o FILE]
+coding-tutor exercise TOPIC [--level TEXT] [--context FILE]... [--store ID]... [--model MODEL] [-o FILE]
 ```
 
 Use `exercise` when you want a problem to solve yourself. The required **TOPIC** specifies the skill to practice. Include constraints such as “standard library only” or “finish in 15 minutes.” The tutor is asked to produce one deliverable, sample inputs and outputs, edge cases, acceptance checks, an optional hint, and a 100-point rubric. Save the brief so `grade` can review your solution against the same requirements.
@@ -129,7 +129,7 @@ coding-tutor exercise "Write a second challenge based on the indexed notes about
 For choosing evidence, investigating a deduction, and comparing attempts, see [Grading and revision](grading-and-revision.md).
 
 ```text
-coding-tutor grade CHALLENGE SUBMISSION [SUBMISSION ...] [--level TEXT] [--context FILE]... [--store ID] [--model MODEL] [-o FILE]
+coding-tutor grade CHALLENGE SUBMISSION [SUBMISSION ...] [--level TEXT] [--context FILE]... [--store ID]... [--model MODEL] [-o FILE]
 ```
 
 | Required argument | What to pass | Example use |
@@ -156,7 +156,7 @@ Grading is a **static review**. The tutor reads the submitted code, assigns poin
 For a hint-by-hint conversation and a way to carry progress to the next session, see [Tutoring conversations](tutoring-conversations.md).
 
 ```text
-coding-tutor chat [--level TEXT] [--context FILE]... [--store ID] [--model MODEL]
+coding-tutor chat [--level TEXT] [--context FILE]... [--store ID]... [--model MODEL]
 ```
 
 Use `chat` to ask follow-up questions or request hints. It takes no positional arguments. Start it with `coding-tutor chat` and type your first question at the `You>` prompt. Load the challenge and feedback at startup to discuss your earlier work.
