@@ -1,0 +1,56 @@
+# Coding Tutor
+
+`coding-tutor` creates lessons, writes coding challenges, grades submitted source files, and suggests a sequence of projects toward a learning goal. Use `chat` for follow-up questions and `--store` to ground a session in your own books or API documentation.
+
+See the [full user guide](docs/USER_GUIDE.md) for every command, its arguments, and worked PowerShell examples.
+
+## Set up
+
+Install once from this directory with Python 3.12+ and uv. The executable is available anywhere on your user PATH.
+
+```powershell
+uv tool install --editable .
+coding-tutor --help
+```
+
+Save your key in the `.env` file beside this project's `pyproject.toml`. The editable installation reads that file from any working directory. Changes take effect on the next invocation. An existing `OPENAI_API_KEY` in your shell takes precedence. [OpenAI API key setup](https://developers.openai.com/api/docs/quickstart)
+
+```dotenv
+OPENAI_API_KEY=your-key-here
+```
+
+## Work through a project
+
+```powershell
+coding-tutor path "Build a Python log analyzer in four weekends" --level beginner -o path.md
+coding-tutor lesson "Week one, reading logs line by line" --context path.md -o lesson.md
+coding-tutor exercise "Parse one log entry" --context lesson.md -o challenge.md
+# Write your implementation in parser.py, then submit it for review.
+coding-tutor grade challenge.md parser.py -o feedback.md
+coding-tutor chat --context challenge.md --context feedback.md
+```
+
+`grade` accepts multiple source files. It reviews the code against the challenge rubric, awards points, and suggests a revision and a test case. Grading uses static inspection. In `chat`, follow-up questions include the earlier turns from that session. Type `/exit` to finish.
+
+Output goes to the terminal by default. `-o` writes a new Markdown file. `--context` accepts UTF-8 text files and can be repeated. Context and grading files are sent to OpenAI with your request.
+
+## Use your own reference library
+
+```powershell
+$library = coding-tutor store create "Python reference shelf"
+coding-tutor store upload $library .\python-guide.pdf .\api-notes.md
+coding-tutor store files $library
+coding-tutor lesson "Iterators and generators" --store $library
+```
+
+Use `store list` to recover an existing store ID. Uploads wait for indexing and print a result per document. If an upload stops partway through a batch, the earlier completed files are already in the store. Use `store files` to inspect their status. OpenAI hosts the documents and vector store in your API project. [File search and supported formats](https://developers.openai.com/api/docs/guides/tools-file-search)
+
+`--store` works on every tutoring command. The tutor requires a file search for each grounded request, displays cited filenames and file IDs, and flags answers without file citations. To reuse a library for the rest of your shell session, set `$env:CODING_TUTOR_STORE = $library`.
+
+The default model is `gpt-5.4-mini`. Use `--model` for one command or set `CODING_TUTOR_MODEL` in your environment. For grounded requests, choose a model that supports Responses API file search. [Model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+
+## Development
+
+Run the offline SDK integration tests with `uv run python -m unittest discover -s tests -v`. The editable install picks up source changes automatically. After changing dependencies or moving the project, run `uv tool install --reinstall --editable .` from the project root.
+
+The OpenAI API docs MCP connection supplied the implementation references for [Responses file search, p. 8](https://docsearch.studio/documents/d892cdc4-5012-4fe1-b322-1201fe36537f/versions/ee98a8a8-037e-4290-8a59-7fb74aa25208/source?page=8), [file indexing, p. 18](https://docsearch.studio/documents/28394088-53bf-4148-ac7c-1c302fb0d71d/versions/8c42ea43-fd6c-467f-8726-20069da063d8/source?page=18), and [CLI subcommand and help design, p. 13](https://docsearch.studio/documents/a2da2dd3-20ee-4330-a65e-117c0cafe8b0/versions/bb7bc721-1a29-4615-83f8-d5240c8a4c51/source?page=13).
