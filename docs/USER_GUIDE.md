@@ -37,6 +37,41 @@ The first command shows local help. The second calls OpenAI and prints the lesso
 
 **Working with paths.** The project’s `.env` is resolved relative to the installed source. Input and output paths you pass on the command line are resolved relative to your current directory. Quote topics and paths containing spaces, such as `"Python dictionaries"` and `".\Course Notes\week one.md"`. Create the parent directory before saving output there.
 
+## Configuration files
+
+Use `--config-file FILE` to supply command arguments from a UTF-8 TOML file. The CLI reads only the file you explicitly select for this invocation. You can place the flag before or after the command. Keep the API key in `OPENAI_API_KEY` or the project's `.env`.
+
+To save an entire command, copy [lesson.example.toml](../lesson.example.toml) to `lesson.toml`, replace the example store IDs, and run `coding-tutor --config-file lesson.toml`. To reuse settings across commands, leave out `command` and supply it on the command line. For example, save the following as `course.toml` with your own IDs.
+
+```toml
+level = "beginner"
+stores = ["vs_python", "vs_fastapi"]
+```
+
+```powershell
+coding-tutor path "Build a reporting API" --config-file course.toml -o path.md
+coding-tutor lesson "Validate input" --config-file course.toml --context path.md
+coding-tutor chat --config-file course.toml --store vs_python
+```
+
+The first two commands use both stores. The chat uses only `vs_python`. Command-line values override file settings, and each group of repeated `--store` or `--context` flags replaces its entire configured list. A command named in both places must match.
+
+All five tutoring commands accept `level`, `model`, `stores`, and `context`. The following table gives the remaining keys. Supply required arguments in the file or on the command line.
+
+| `command` | Required keys | Optional keys |
+| --- | --- | --- |
+| `"path"`, `"lesson"`, `"exercise"` | `topic` | `output` |
+| `"grade"` | `challenge`, `submission` | `output` |
+| `"chat"` | None | Shared settings only |
+| `"store create"` | `name` | None |
+| `"store list"` | None | None |
+| `"store files"` | `id` | None |
+| `"store upload"` | `id`, `files` | None |
+
+Use strings for individual values. The keys `stores`, `context`, `submission`, and `files` also accept nonempty arrays of strings. You can use `store` as an alias for `stores`. Pick one spelling per file. For example, `files = ["*.pdf", "notes/*.md"]` supplies two upload patterns. If the file supplies only the challenge or destination ID, pass the remaining submission or upload paths on the command line.
+
+Relative paths in TOML start in the configuration file's folder. Paths typed on the command line start in your working directory. For Windows paths, use forward slashes or TOML single quotes, such as `context = ['C:\Courses\week one.md']`. Check any supplied configuration before running it, since it can select local files to send to OpenAI.
+
 ## Shared tutoring arguments
 
 To decide what to put in the topic, a learner profile, or an attached file, see [Giving the tutor the right context](learner-context.md).
@@ -47,14 +82,15 @@ The five tutoring commands are `path`, `lesson`, `exercise`, `grade`, and `chat`
 | --- | --- | --- |
 | `--level TEXT` | All five | Describes your experience in free text. Use `--level "Comfortable with loops, new to dictionaries"` to tell the tutor what it can assume. Optional, with no preset level. |
 | `--context FILE` | All five | Sends the complete contents of a local UTF-8 text file as background. Use `--context plan.md` to align a lesson with a plan. Repeat the flag for each file, e.g. `--context challenge.md --context feedback.md`. Both files accompany the request. |
-| `--store ID` | All five | Repeat to search multiple libraries together, as in `--store $books --store $apiDocs`. Use IDs from `store create` or `store list`. The CLI sends each ID once and uses `CODING_TUTOR_STORE` only when you omit `--store`. |
+| `--config-file FILE` | All commands | Use an explicitly selected [TOML file](#configuration-files) for this invocation. |
+| `--store ID` | All five | Repeat to search multiple libraries together, as in `--store $books --store $apiDocs`. Use IDs from `store create` or `store list`. The CLI sends each ID once. |
 | `--model MODEL` | All five | Chooses the OpenAI model for this command. For example, use `--model gpt-5.4-mini` to select that model even when your shell has a different default. Choose a model available to your API project that supports Responses and, when using a store, file search. |
 | `-o FILE`, `--output FILE` | path, lesson, exercise, grade | Saves the Markdown response as a **new** UTF-8 file. For example, `-o draft.md` and `--output draft.md` have the same effect. Omit the option to print the response. An existing output filename causes an error. |
 | `-h`, `--help` | Every command and subcommand | Prints the help for that level and exits. Try `coding-tutor -h` for the top level, `coding-tutor grade --help` for grading, or `coding-tutor store upload -h` for upload arguments. |
 
 **Choosing context or a store.** For feedback on the exact code you just wrote, pass the code as a submission to `grade`. For a few pages of personal notes to include in full, use `--context`. For a book or a library you’ll reuse across requests, upload it once and use `--store`. You can combine context and a store, for example to tailor a lesson to your saved learning path while drawing technical details from a reference book.
 
-**Choosing defaults.** The model selection order is the command’s `--model`, then the shell’s `CODING_TUTOR_MODEL`, then `gpt-5.4-mini`. The store selection order is `--store`, then the shell’s `CODING_TUTOR_STORE`. With neither store setting, the tutor generates a response without searching a library. The project’s `.env` loader reads only `OPENAI_API_KEY`. PowerShell environment variables keep these defaults in effect for the current session.
+**Choosing defaults.** For the model and stores, the CLI checks command-line flags first, then the selected TOML file, then `CODING_TUTOR_MODEL` and `CODING_TUTOR_STORE` in the environment. The built-in model is `gpt-5.4-mini`. Without a store selection, the tutor generates a response without searching a library. The project’s `.env` loader reads only `OPENAI_API_KEY`. PowerShell environment variables keep these defaults in effect for the current session.
 
 ```powershell
 $env:CODING_TUTOR_MODEL = "gpt-5.4-mini"

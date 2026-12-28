@@ -8,8 +8,9 @@ The editable uv installation connects a user-wide `coding-tutor` command to the 
 | --- | --- |
 | Program | PowerShell resolves `coding-tutor` from PATH. Run `Get-Command coding-tutor` to see the executable. |
 | API key | A nonempty `OPENAI_API_KEY` in the process environment takes priority. Otherwise the CLI reads that key from the `.env` beside the checkout’s `pyproject.toml`. |
-| Input and output files | Relative paths are interpreted from the shell’s current folder. Run `Get-Location` when a file appears to be missing. |
-| Model and store | Explicit `--model` and `--store` values take priority over the shell variables `CODING_TUTOR_MODEL` and `CODING_TUTOR_STORE`. The built-in model is `gpt-5.4-mini`. File search is enabled when a store is selected. |
+| Command settings | Only `--config-file FILE` loads a [TOML configuration file](USER_GUIDE.md#configuration-files). |
+| Input and output files | Relative paths typed in the shell start in the current folder. Paths in TOML start in the configuration file's folder. |
+| Model and store | Explicit `--model` and `--store` values take priority over TOML settings, followed by the shell variables `CODING_TUTOR_MODEL` and `CODING_TUTOR_STORE`. The built-in model is `gpt-5.4-mini`. File search is enabled when a store is selected. |
 
 For example, if you launch a lesson in a course folder, `-o monday.md` creates the file there. You can start a second course elsewhere using the same checkout and credentials. The CLI reads only the API key from the project’s `.env`. Set any model or store defaults you want for a PowerShell session in that shell.
 

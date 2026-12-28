@@ -5,11 +5,13 @@ import glob
 import json
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
 from dotenv import dotenv_values
 from openai import APIStatusError, OpenAI, OpenAIError
 
+from .config import load_config
 from .tutor import answer
 
 
@@ -26,9 +28,26 @@ def api_key() -> str:
     return key
 
 
-def parser() -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(prog="coding-tutor", description="Learn to code with an OpenAI tutor.")
-    commands = cli.add_subparsers(dest="command", required=True)
+def config_parser() -> argparse.ArgumentParser:
+    options = argparse.ArgumentParser(prog="coding-tutor", add_help=False, allow_abbrev=False)
+    options.add_argument("--config-file", type=Path, action="append", metavar="FILE",
+                         help="Read command arguments from an explicitly selected TOML file.")
+    return options
+
+
+def parser(defaults: dict | None = None) -> argparse.ArgumentParser:
+    defaults = defaults or {}
+    make_parser = partial(argparse.ArgumentParser, parents=[config_parser()], allow_abbrev=False)
+    cli = make_parser(prog="coding-tutor", description="Learn to code with an OpenAI tutor.")
+
+    def positional(cmd, key, *, many=False, **kwargs):
+        if key in defaults:
+            kwargs.update(nargs="*" if many else "?", default=defaults[key])
+        elif many:
+            kwargs["nargs"] = "+"
+        cmd.add_argument(key, **kwargs)
+
+    commands = cli.add_subparsers(dest="command", required=True, parser_class=make_parser)
     descriptions = {
         "lesson": "Create a lesson plan.",
         "exercise": "Create a focused coding challenge with a grading rubric.",
@@ -36,35 +55,60 @@ def parser() -> argparse.ArgumentParser:
         "path": "Suggest a sequence of projects for a learning goal.",
         "chat": "Start a tutoring conversation.",
     }
+    model = defaults.get("model") or os.getenv("CODING_TUTOR_MODEL") or "gpt-5.4-mini"
     for name, description in descriptions.items():
         cmd = commands.add_parser(name, help=description, description=description)
         if name == "grade":
-            cmd.add_argument("challenge", type=Path, help="Challenge description and optional rubric.")
-            cmd.add_argument("submission", nargs="+", type=Path, help="Submitted source file(s).")
+            if "challenge" in defaults and "submission" not in defaults:
+                cmd.set_defaults(challenge=defaults["challenge"])
+            else:
+                positional(cmd, "challenge", type=Path, help="Challenge description and optional rubric.")
+            positional(cmd, "submission", many=True, type=Path, help="Submitted source file(s).")
         elif name != "chat":
-            cmd.add_argument("topic", help="Topic or goal, including any time or language constraints.")
-        cmd.add_argument("--level", help="Learner experience, e.g. 'Python beginner'.")
-        cmd.add_argument("--context", action="append", type=Path, default=[], metavar="FILE",
+            positional(cmd, "topic", help="Topic or goal, including any time or language constraints.")
+        cmd.add_argument("--level", default=defaults.get("level"),
+                         help="Learner experience, e.g. 'Python beginner'.")
+        cmd.add_argument("--context", action="append", type=Path, metavar="FILE",
                          help="Include a UTF-8 plan, grade or other text file. Repeat as needed.")
         cmd.add_argument("--store", action="append", dest="store_ids", metavar="ID",
                          help="Repeat to search multiple vector stores. Overrides CODING_TUTOR_STORE.")
-        cmd.add_argument("--model", default=os.getenv("CODING_TUTOR_MODEL") or "gpt-5.4-mini",
+        cmd.add_argument("--model", default=model,
                          help="Override CODING_TUTOR_MODEL (default: gpt-5.4-mini).")
         if name != "chat":
-            cmd.add_argument("-o", "--output", type=Path, help="Save Markdown to a new file.")
+            cmd.add_argument("-o", "--output", type=Path, default=defaults.get("output"),
+                             help="Save Markdown to a new file.")
 
     store = commands.add_parser("store", help="Manage OpenAI vector stores and source documents.")
-    actions = store.add_subparsers(dest="action", required=True)
+    actions = store.add_subparsers(dest="action", required=True, parser_class=make_parser)
     create = actions.add_parser("create", help="Create a library and print its store ID.")
-    create.add_argument("name")
+    positional(create, "name")
     actions.add_parser("list", help="List available stores.")
     upload = actions.add_parser("upload", help="Upload local documents and wait for indexing.")
-    upload.add_argument("id", help="Vector store ID.")
-    upload.add_argument("files", nargs="+", metavar="FILE_OR_PATTERN",
-                        help='Local files or patterns such as "*.pdf" or "notes/**/*.md".')
+    if "id" in defaults and "files" not in defaults:
+        upload.set_defaults(id=defaults["id"])
+    else:
+        positional(upload, "id", help="Vector store ID.")
+    positional(upload, "files", many=True, metavar="FILE_OR_PATTERN",
+               help='Local files or patterns such as "*.pdf" or "notes/**/*.md".')
     files = actions.add_parser("files", help="List file IDs and indexing status.")
-    files.add_argument("id", help="Vector store ID.")
+    positional(files, "id", help="Vector store ID.")
     return cli
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    # Read only an explicit --config-file before argparse checks required positionals.
+    options, remaining = config_parser().parse_known_args(argv)
+    defaults = {}
+    if options.config_file:
+        if len(options.config_file) != 1:
+            raise ValueError("Specify --config-file only once.")
+        remaining, defaults = load_config(options.config_file[0], remaining)
+    args = parser(defaults).parse_args(remaining)
+    if args.command != "store":
+        # CLI repeats replace a configured list, instead of appending to it.
+        args.store_ids = args.store_ids or defaults.get("stores")
+        args.context = args.context or defaults.get("context", [])
+    return args
 
 
 def document(path: Path) -> dict:
@@ -161,8 +205,8 @@ def teach(client: OpenAI, args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
     try:
+        args = parse_args(argv)
         with OpenAI(api_key=api_key()) as client:
             if args.command == "store":
                 manage_store(client, args)

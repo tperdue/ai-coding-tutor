@@ -61,6 +61,94 @@ class TutorCLI(unittest.TestCase):
             code = cli.main([str(arg) for arg in args])
         return code, out.getvalue(), err.getvalue()
 
+    def test_config_only_lesson_with_multiple_stores(self):
+        def respond(request):
+            payload = json.loads(request.content)
+            self.assertEqual(payload["model"], "course-model")
+            self.assertEqual(payload["tools"][0]["vector_store_ids"], ["vs_python", "vs_api"])
+            prompt = json.loads(payload["input"][0]["content"])
+            self.assertEqual(prompt["topic"], "API basics")
+            self.assertEqual(prompt["experience"], "beginner")
+            self.assertEqual([doc["text"] for doc in prompt["background_material"]], ["A", "B"])
+            return httpx.Response(200, json=reply("Start here.", grounded=True))
+
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            course = Path("Course Notes")
+            course.mkdir()
+            (course / "a.md").write_text("A", encoding="utf-8")
+            (course / "b.md").write_text("B", encoding="utf-8")
+            config = course / "lesson.toml"
+            config.write_text("""
+                command = "lesson"
+                topic = "API basics"
+                level = "beginner"
+                model = "course-model"
+                stores = ["vs_python", "vs_api", "vs_python"]
+                context = ["a.md", "b.md"]
+                output = "result.md"
+            """, encoding="utf-8-sig")
+            with patch.dict(os.environ, {"CODING_TUTOR_MODEL": "env-model"}):
+                code, _, err = self.invoke(["--config-file", config], respond, default_store="vs_env")
+            self.assertEqual(code, 0, err)
+            self.assertIn("Start here.", (course / "result.md").read_text(encoding="utf-8"))
+
+    def test_config_is_explicit_and_cli_replaces_configured_lists(self):
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            Path("config.toml").write_text("""
+                topic = "old"
+                model = "old"
+                level = "advanced"
+                store = ["vs_a", "vs_b"]
+                context = "old.md"
+            """, encoding="utf-8")
+            args = cli.parse_args(["lesson", "plain"])
+            self.assertIsNone(args.store_ids)
+            self.assertIsNone(args.level)
+            args = cli.parse_args(["path", "new", "--config-file", "config.toml", "--model", "new",
+                                   "--store", "vs_c", "--store", "vs_d", "--context", "new.md"])
+            self.assertEqual((args.topic, args.model, args.level), ("new", "new", "advanced"))
+            self.assertEqual(args.store_ids, ["vs_c", "vs_d"])
+            self.assertEqual(args.context, [Path("new.md")])
+            args = cli.parse_args(["--config-file=config.toml", "exercise"])
+            self.assertEqual(args.topic, "old")
+            self.assertEqual(args.store_ids, ["vs_a", "vs_b"])
+
+    def test_config_positionals_and_chat(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            config = base / "task.toml"
+            config.write_text('command = "grade"\nchallenge = "task.md"\n'
+                              'submission = ["a.py", "b.py"]', encoding="utf-8")
+            args = cli.parse_args(["--config-file", str(config)])
+            self.assertEqual(args.challenge, base / "task.md")
+            self.assertEqual(args.submission, [base / "a.py", base / "b.py"])
+            config.write_text('command = "store upload"\nid = "vs_1"\nfiles = ["*.pdf"]',
+                              encoding="utf-8")
+            args = cli.parse_args(["--config-file", str(config)])
+            self.assertEqual((args.id, args.files), ("vs_1", [str(base / "*.pdf")]))
+            config.write_text('id = "vs_2"', encoding="utf-8")
+            args = cli.parse_args(["store", "upload", "--config-file", str(config), "a.md", "b.md"])
+            self.assertEqual((args.id, args.files), ("vs_2", ["a.md", "b.md"]))
+            config.write_text('stores = ["vs_1", "vs_2"]', encoding="utf-8")
+            args = cli.parse_args(["chat", "--config-file", str(config)])
+            self.assertEqual(args.store_ids, ["vs_1", "vs_2"])
+
+    def test_bad_config_stops_before_creating_client(self):
+        with tempfile.TemporaryDirectory() as folder, chdir(folder), patch.object(cli, "OpenAI") as client:
+            for contents, message in [
+                ('stores = [', "Invalid UTF-8 TOML"),
+                ('stores = ["vs_a", 42]', "stores"),
+                ('stores = []', "stores"),
+                ('storse = "vs_1"', "Unknown setting"),
+                ('command = "store upload"', "conflicts"),
+                ('store = "vs_1"\nstores = "vs_2"', "only one"),
+            ]:
+                with self.subTest(contents=contents), redirect_stderr(io.StringIO()) as err:
+                    Path("bad.toml").write_text(contents, encoding="utf-8")
+                    self.assertEqual(cli.main(["lesson", "Topic", "--config-file", "bad.toml"]), 1)
+                    self.assertIn(message, err.getvalue())
+            client.assert_not_called()
+
     def test_learning_workflow(self):
         requests = []
 

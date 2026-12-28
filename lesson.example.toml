@@ -1,0 +1,10 @@
+# Copy this file and replace the example IDs with IDs from coding-tutor store list.
+command = "lesson"
+topic = "Build a Python API that validates incoming requests"
+level = "beginner"
+stores = ["vs_python", "vs_fastapi"]
+
+# Optional settings. Relative paths start in this file's folder.
+# model = "gpt-5.4-mini"
+# context = ["plan.md", "notes.md"]
+# output = "lesson.md"

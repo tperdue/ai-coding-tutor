@@ -34,6 +34,24 @@ coding-tutor chat --context challenge.md --context feedback.md
 
 Output goes to the terminal by default. `-o` writes a new Markdown file. `--context` accepts UTF-8 text files and can be repeated. Context and grading files are sent to OpenAI with your request.
 
+## Save command arguments in TOML
+
+Copy [lesson.example.toml](lesson.example.toml) to `lesson.toml` and replace the example IDs with IDs from `coding-tutor store list`. Each entry in `stores` corresponds to one `--store` flag. Omit the line to use your usual store setting.
+
+```toml
+command = "lesson"
+topic = "Build a Python API that validates incoming requests"
+level = "beginner"
+stores = ["vs_python", "vs_fastapi"]
+```
+
+```powershell
+coding-tutor --config-file lesson.toml
+coding-tutor lesson --config-file lesson.toml --level intermediate
+```
+
+The CLI reads a TOML file only when you pass `--config-file`. Command-line arguments take priority over the file. See [configuration files](docs/USER_GUIDE.md#configuration-files) for reusable settings, relative paths, and other commands.
+
 ## Use your own reference library
 
 ```powershell
