@@ -1,6 +1,6 @@
 # Checking what a grounded answer used
 
-A grounded request asks the tutor to search a chosen library and use relevant passages as evidence. The CLI adds OpenAI file search to the Responses API request when a store is selected, requires a tool call, and checks that a file search completed. The model writes the teaching material. The CLI gathers file citation annotations from the response into a Sources section, with one entry per cited file ID.
+A grounded request asks the tutor to use relevant passages from your selected libraries. With one or two stores, the CLI requires a completed hosted file search and collects the response's file citation annotations. With [three or more stores](vector-stores.md#search-multiple-libraries), it searches each store separately and asks the model to cite excerpts by file ID in square brackets. For these searches, the CLI includes an ID in Sources only if it matches a retrieved excerpt and appears in brackets in the answer.
 
 ## Check a lesson against a known source
 
@@ -20,4 +20,4 @@ Open the lesson and check three things.
 
 If the search completes with no file citations, the CLI prefixes the response with a notice. Check the selected store, look for the uploaded file’s `completed` status, and ask about a recognizable heading or example. If the material covers dictionary counting and the question asks about database indexes, add an appropriate reference or narrow the topic.
 
-An incomplete search raises an error. Treat that outcome as a failed request. If search completed and returned a cited lesson, you can pass the lesson into `exercise` as context and select the same store again for fresh source grounding. A citation reproduced inside a context file is text, while a Sources section generated from the new response reflects that response’s file annotations. [Store files and cited lesson example](USER_GUIDE.md#store-files) · [Indexing sample](document-indexing.md)
+An incomplete search raises an error. Treat that outcome as a failed request. If search completed and returned a cited lesson, you can pass the lesson into `exercise` as context and select the same stores again. Check the new answer’s Sources section to verify which files it cites. [Store files and cited lesson example](USER_GUIDE.md#store-files) · [Indexing sample](document-indexing.md)

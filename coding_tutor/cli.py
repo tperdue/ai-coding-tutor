@@ -4,6 +4,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 from functools import partial
 from pathlib import Path
@@ -189,13 +190,14 @@ def teach(client: OpenAI, args: argparse.Namespace) -> None:
                 return
             if question:
                 messages.append({"role": "user", "content": question})
-                reply = answer(client, "chat", args.model, messages, store_ids)
+                reply = answer(client, "chat", args.model, messages, store_ids, query=question)
                 print(reply, end="\n\n", flush=True)
                 messages.append({"role": "assistant", "content": reply})
     else:
         if args.output and args.output.exists():
             raise ValueError(f"Output file already exists: {args.output}")
-        reply = answer(client, args.command, args.model, messages, store_ids)
+        query = request["challenge"]["text"] if args.command == "grade" else args.topic
+        reply = answer(client, args.command, args.model, messages, store_ids, query=query)
         if args.output:
             with args.output.open("x", encoding="utf-8") as out:
                 print(reply, file=out)
@@ -215,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
     except APIStatusError as exc:
         # API error bodies can include excerpts of the request or credentials.
         detail = exc.code or exc.response.reason_phrase
+        if isinstance(exc.param, str) and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.\[\]]{0,99}", exc.param):
+            detail += f", parameter {exc.param}"
         print(f"OpenAI request failed (HTTP {exc.status_code}, {detail}).", file=sys.stderr)
         return 1
     except (ValueError, OSError, OpenAIError) as exc:

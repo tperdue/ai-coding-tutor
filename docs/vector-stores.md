@@ -22,7 +22,15 @@ Repeat `--store` for each library you want to search. For example, if `$library`
 coding-tutor lesson "Use the reporting API for the first lab" --store $library --store $apiDocs
 ```
 
-The CLI sends the selected IDs together on each request, including follow-up questions in `chat`. An answer may cite files from only some of the selected stores. Check the Sources section to see which files it cites.
+You can also list IDs in a [TOML configuration file](USER_GUIDE.md#configuration-files).
+
+```toml
+stores = ["vs_python", "vs_fastapi", "vs_postgresql"]
+```
+
+The CLI removes duplicate IDs. With one or two distinct IDs, it uses hosted file search. For three or more, it calls [vector store search](https://developers.openai.com/api/docs/guides/retrieval) once per store, then sends the combined excerpts in one generation request. Each chat turn repeats the searches. Extra searches and excerpt text can increase latency and input token usage.
+
+For separate searches, the query uses up to the first 2,000 characters of the topic, grading challenge, or current chat question. The CLI divides the excerpt budget evenly across stores. If a search fails, the request stops. A successful answer may cite only some of the stores. Check the Sources section to see which files it cites.
 
 ## Keep course selection predictable
 

@@ -92,6 +92,59 @@ class TutorCLI(unittest.TestCase):
             self.assertEqual(code, 0, err)
             self.assertIn("Start here.", (course / "result.md").read_text(encoding="utf-8"))
 
+    def test_large_config_searches_each_store_and_generates_one_lesson(self):
+        searches = []
+        generations = []
+
+        def respond(request):
+            payload = json.loads(request.content)
+            if request.url.path.endswith("/search"):
+                store_id = request.url.path.split("/")[-2]
+                searches.append(store_id)
+                self.assertEqual(payload["query"], "API basics")
+                return httpx.Response(200, json={
+                    "object": "vector_store.search_results.page", "has_more": False,
+                    "data": [{"file_id": f"file-{store_id}", "filename": f"{store_id}.md",
+                              "score": 0.9, "attributes": None,
+                              "content": [{"type": "text", "text": f"Excerpt from {store_id}"}]}],
+                })
+            self.assertEqual(request.url.path, "/v1/responses")
+            generations.append(payload)
+            self.assertNotIn("tools", payload)
+            self.assertNotIn("tool_choice", payload)
+            passages = json.loads(payload["input"][-2]["content"])["library_search_results"]
+            self.assertEqual([p["text"] for p in passages],
+                             ["Excerpt from vs_a", "Excerpt from vs_b", "Excerpt from vs_c"])
+            self.assertEqual(json.loads(payload["input"][-1]["content"])["topic"], "API basics")
+            return httpx.Response(200, json=reply("See [file-vs_c] and [file-vs_a]."))
+
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "lesson.toml"
+            config.write_text('command = "lesson"\ntopic = "API basics"\n'
+                              'stores = ["vs_a", "vs_b", "vs_c", "vs_a"]', encoding="utf-8")
+            code, out, err = self.invoke(["--config-file", config], respond)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(searches, ["vs_a", "vs_b", "vs_c"])
+        self.assertEqual(len(generations), 1)
+        self.assertIn("vs_c.md (file-vs_c)", out)
+        self.assertIn("vs_a.md (file-vs_a)", out)
+        self.assertNotIn("vs_b.md", out)
+
+    def test_large_store_list_stops_on_search_failure_and_reports_parameter(self):
+        def respond(request):
+            self.assertEqual(request.url.path, "/v1/vector_stores/vs_a/search")
+            return httpx.Response(400, json={"error": {
+                "message": "sensitive request text", "code": "integer_above_max_value",
+                "param": "max_num_results", "type": "invalid_request_error",
+            }})
+
+        code, out, err = self.invoke(["path", "APIs", "--store", "vs_a", "--store", "vs_b",
+                                      "--store", "vs_c"], respond)
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("parameter max_num_results", err)
+        self.assertNotIn("sensitive request text", err)
+
     def test_config_is_explicit_and_cli_replaces_configured_lists(self):
         with tempfile.TemporaryDirectory() as folder, chdir(folder):
             Path("config.toml").write_text("""

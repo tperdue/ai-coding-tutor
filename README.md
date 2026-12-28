@@ -72,7 +72,9 @@ coding-tutor path "Build a Python web service" --store vs_python --store vs_fast
 coding-tutor lesson "Validate request bodies" --store vs_python --store vs_fastapi
 ```
 
-The tutor requires a file search for each grounded request, displays cited filenames and file IDs, and flags answers without file citations. To set a single default library for the shell session, use `$env:CODING_TUTOR_STORE = $library`. Explicit `--store` flags override that default.
+With one or two stores, the tutor uses hosted file search. With three or more, it [searches each store separately](docs/vector-stores.md#search-multiple-libraries) and combines excerpts in one generation request. This applies to both TOML and repeated `--store` flags.
+
+The tutor displays cited filenames and file IDs and flags answers without file citations. To set a single default library for the shell session, use `$env:CODING_TUTOR_STORE = $library`. Explicit `--store` flags override that default.
 
 The default model is `gpt-5.4-mini`. Use `--model` for one command or set `CODING_TUTOR_MODEL` in your environment. For grounded requests, choose a model that supports Responses API file search. [Model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 
